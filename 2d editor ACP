@@ -1,0 +1,178 @@
+#include <stdio.h>
+#include <math.h>
+
+#define ROWS 30
+#define COLS 60
+
+char canvas[ROWS][COLS];
+
+/* Initialize canvas */
+void initialize()
+{
+    int i, j;
+    for(i = 0; i < ROWS; i++)
+        for(j = 0; j < COLS; j++)
+            canvas[i][j] = '_';
+}
+
+/* Display canvas */
+void display()
+{
+    int i, j;
+
+    for(i = 0; i < ROWS; i++)
+    {
+        for(j = 0; j < COLS; j++)
+            printf("%c", canvas[i][j]);
+        printf("\n");
+    }
+}
+
+/* Draw Rectangle */
+void drawRectangle(int x, int y, int width, int height, char ch)
+{
+    int i, j;
+
+    for(i = y; i < y + height; i++)
+    {
+        for(j = x; j < x + width; j++)
+        {
+            if(i >= 0 && i < ROWS && j >= 0 && j < COLS)
+                canvas[i][j] = ch;
+        }
+    }
+}
+
+/* Draw Horizontal/Vertical Line */
+void drawLine(int x1, int y1, int x2, int y2, char ch)
+{
+    int i;
+
+    if(y1 == y2)  /* Horizontal */
+    {
+        for(i = x1; i <= x2; i++)
+            canvas[y1][i] = ch;
+    }
+    else if(x1 == x2) /* Vertical */
+    {
+        for(i = y1; i <= y2; i++)
+            canvas[i][x1] = ch;
+    }
+}
+
+/* Draw Triangle */
+void drawTriangle(int x, int y, int height, char ch)
+{
+    int i, j;
+
+    for(i = 0; i < height; i++)
+    {
+        for(j = -i; j <= i; j++)
+        {
+            if(y+i < ROWS && x+j >= 0 && x+j < COLS)
+                canvas[y+i][x+j] = ch;
+        }
+    }
+}
+
+/* Draw Circle */
+void drawCircle(int xc, int yc, int r, char ch)
+{
+    int x, y;
+
+    for(y = yc-r; y <= yc+r; y++)
+    {
+        for(x = xc-r; x <= xc+r; x++)
+        {
+            if((x-xc)*(x-xc) + (y-yc)*(y-yc) <= r*r)
+            {
+                if(y >= 0 && y < ROWS && x >= 0 && x < COLS)
+                    canvas[y][x] = ch;
+            }
+        }
+    }
+}
+
+int main()
+{
+    int choice;
+
+    initialize();
+
+    while(1)
+    {
+        printf("\n--- 2D Graphics Editor ---\n");
+        printf("1. Add Rectangle\n");
+        printf("2. Add Line\n");
+        printf("3. Add Triangle\n");
+        printf("4. Add Circle\n");
+        printf("5. Delete Rectangle\n");
+        printf("6. Modify Rectangle\n");
+        printf("7. Display Picture\n");
+        printf("8. Exit\n");
+
+        printf("Enter choice: ");
+        scanf("%d", &choice);
+
+        if(choice == 1)
+        {
+            int x,y,w,h;
+            printf("Enter x y width height: ");
+            scanf("%d%d%d%d",&x,&y,&w,&h);
+            drawRectangle(x,y,w,h,'*');
+        }
+        else if(choice == 2)
+        {
+            int x1,y1,x2,y2;
+            printf("Enter x1 y1 x2 y2: ");
+            scanf("%d%d%d%d",&x1,&y1,&x2,&y2);
+            drawLine(x1,y1,x2,y2,'*');
+        }
+        else if(choice == 3)
+        {
+            int x,y,h;
+            printf("Enter x y height: ");
+            scanf("%d%d%d",&x,&y,&h);
+            drawTriangle(x,y,h,'*');
+        }
+        else if(choice == 4)
+        {
+            int xc,yc,r;
+            printf("Enter centerX centerY radius: ");
+            scanf("%d%d%d",&xc,&yc,&r);
+            drawCircle(xc,yc,r,'*');
+        }
+        else if(choice == 5)
+        {
+            int x,y,w,h;
+            printf("Enter rectangle details to delete: ");
+            scanf("%d%d%d%d",&x,&y,&w,&h);
+            drawRectangle(x,y,w,h,'_');
+        }
+        else if(choice == 6)
+        {
+            int ox,oy,ow,oh;
+            int nx,ny,nw,nh;
+
+            printf("Old rectangle (x y w h): ");
+            scanf("%d%d%d%d",&ox,&oy,&ow,&oh);
+
+            drawRectangle(ox,oy,ow,oh,'_');
+
+            printf("New rectangle (x y w h): ");
+            scanf("%d%d%d%d",&nx,&ny,&nw,&nh);
+
+            drawRectangle(nx,ny,nw,nh,'*');
+        }
+        else if(choice == 7)
+        {
+            display();
+        }
+        else if(choice == 8)
+        {
+            break;
+        }
+    }
+
+    return 0;
+}
