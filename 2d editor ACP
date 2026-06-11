@@ -1,178 +1,432 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 
-#define ROWS 30
+#define ROWS 25
 #define COLS 60
+#define MAX_OBJECTS 100
 
-char canvas[ROWS][COLS];
+#define LINE 1
+#define RECTANGLE 2
+#define TRIANGLE 3
+#define CIRCLE 4
 
-/* Initialize canvas */
-void initialize()
+char picture[ROWS][COLS];
+
+typedef struct
 {
-    int i, j;
-    for(i = 0; i < ROWS; i++)
-        for(j = 0; j < COLS; j++)
-            canvas[i][j] = '_';
-}
+    int type;
+    int x1, y1;
+    int x2, y2;
+    int x3, y3;
+    int radius;
+} Object;
 
-/* Display canvas */
-void display()
+Object objects[MAX_OBJECTS];
+int objectCount = 0;
+
+/* Function Prototypes */
+void initializePicture();
+void displayPicture();
+void setPixel(int x, int y);
+void drawLine(int x1, int y1, int x2, int y2);
+void drawRectangle(int x, int y, int width, int height);
+void drawTriangle(int x1, int y1, int x2, int y2, int x3, int y3);
+void drawCircle(int xc, int yc, int r);
+void redrawPicture();
+
+void addObject();
+void deleteObject();
+void modifyObject();
+void listObjects();
+
+/* Initialize Picture */
+void initializePicture()
 {
     int i, j;
 
     for(i = 0; i < ROWS; i++)
     {
         for(j = 0; j < COLS; j++)
-            printf("%c", canvas[i][j]);
+        {
+            picture[i][j] = '_';
+        }
+    }
+}
+
+/* Display Picture */
+void displayPicture()
+{
+    int i, j;
+
+    for(i = 0; i < ROWS; i++)
+    {
+        for(j = 0; j < COLS; j++)
+        {
+            printf("%c", picture[i][j]);
+        }
         printf("\n");
     }
 }
 
-/* Draw Rectangle */
-void drawRectangle(int x, int y, int width, int height, char ch)
+/* Set Pixel */
+void setPixel(int x, int y)
 {
-    int i, j;
-
-    for(i = y; i < y + height; i++)
+    if(x >= 0 && x < COLS && y >= 0 && y < ROWS)
     {
-        for(j = x; j < x + width; j++)
-        {
-            if(i >= 0 && i < ROWS && j >= 0 && j < COLS)
-                canvas[i][j] = ch;
-        }
+        picture[y][x] = '*';
     }
 }
 
-/* Draw Horizontal/Vertical Line */
-void drawLine(int x1, int y1, int x2, int y2, char ch)
+/* Draw Line using DDA */
+void drawLine(int x1, int y1, int x2, int y2)
 {
+    int dx = x2 - x1;
+    int dy = y2 - y1;
+
+    int steps = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
+
+    float xInc = dx / (float)steps;
+    float yInc = dy / (float)steps;
+
+    float x = x1;
+    float y = y1;
+
     int i;
 
-    if(y1 == y2)  /* Horizontal */
+    for(i = 0; i <= steps; i++)
     {
-        for(i = x1; i <= x2; i++)
-            canvas[y1][i] = ch;
+        setPixel((int)(x + 0.5), (int)(y + 0.5));
+        x += xInc;
+        y += yInc;
     }
-    else if(x1 == x2) /* Vertical */
-    {
-        for(i = y1; i <= y2; i++)
-            canvas[i][x1] = ch;
-    }
+}
+
+/* Draw Rectangle */
+void drawRectangle(int x, int y, int width, int height)
+{
+    drawLine(x, y, x + width, y);
+    drawLine(x, y, x, y + height);
+    drawLine(x + width, y, x + width, y + height);
+    drawLine(x, y + height, x + width, y + height);
 }
 
 /* Draw Triangle */
-void drawTriangle(int x, int y, int height, char ch)
+void drawTriangle(int x1, int y1,
+                  int x2, int y2,
+                  int x3, int y3)
 {
-    int i, j;
-
-    for(i = 0; i < height; i++)
-    {
-        for(j = -i; j <= i; j++)
-        {
-            if(y+i < ROWS && x+j >= 0 && x+j < COLS)
-                canvas[y+i][x+j] = ch;
-        }
-    }
+    drawLine(x1, y1, x2, y2);
+    drawLine(x2, y2, x3, y3);
+    drawLine(x3, y3, x1, y1);
 }
 
 /* Draw Circle */
-void drawCircle(int xc, int yc, int r, char ch)
+void drawCircle(int xc, int yc, int r)
 {
-    int x, y;
+    int angle;
 
-    for(y = yc-r; y <= yc+r; y++)
+    for(angle = 0; angle < 360; angle++)
     {
-        for(x = xc-r; x <= xc+r; x++)
+        double rad = angle * 3.14159265 / 180.0;
+
+        int x = xc + (int)(r * cos(rad));
+        int y = yc + (int)(r * sin(rad));
+
+        setPixel(x, y);
+    }
+}
+
+/* Redraw all objects */
+void redrawPicture()
+{
+    int i;
+
+    initializePicture();
+
+    for(i = 0; i < objectCount; i++)
+    {
+        switch(objects[i].type)
         {
-            if((x-xc)*(x-xc) + (y-yc)*(y-yc) <= r*r)
-            {
-                if(y >= 0 && y < ROWS && x >= 0 && x < COLS)
-                    canvas[y][x] = ch;
-            }
+            case LINE:
+                drawLine(objects[i].x1, objects[i].y1,
+                         objects[i].x2, objects[i].y2);
+                break;
+
+            case RECTANGLE:
+                drawRectangle(objects[i].x1,
+                              objects[i].y1,
+                              objects[i].x2,
+                              objects[i].y2);
+                break;
+
+            case TRIANGLE:
+                drawTriangle(objects[i].x1,
+                             objects[i].y1,
+                             objects[i].x2,
+                             objects[i].y2,
+                             objects[i].x3,
+                             objects[i].y3);
+                break;
+
+            case CIRCLE:
+                drawCircle(objects[i].x1,
+                           objects[i].y1,
+                           objects[i].radius);
+                break;
         }
     }
 }
 
+/* List Objects */
+void listObjects()
+{
+    int i;
+
+    if(objectCount == 0)
+    {
+        printf("No Objects Present\n");
+        return;
+    }
+
+    printf("\nCurrent Objects:\n");
+
+    for(i = 0; i < objectCount; i++)
+    {
+        printf("%d. ", i);
+
+        switch(objects[i].type)
+        {
+            case LINE:
+                printf("Line\n");
+                break;
+
+            case RECTANGLE:
+                printf("Rectangle\n");
+                break;
+
+            case TRIANGLE:
+                printf("Triangle\n");
+                break;
+
+            case CIRCLE:
+                printf("Circle\n");
+                break;
+        }
+    }
+}
+
+/* Add Object */
+void addObject()
+{
+    Object obj;
+    int choice;
+
+    if(objectCount >= MAX_OBJECTS)
+    {
+        printf("Object Limit Reached\n");
+        return;
+    }
+
+    printf("\n1. Line\n");
+    printf("2. Rectangle\n");
+    printf("3. Triangle\n");
+    printf("4. Circle\n");
+    printf("Enter Shape Choice: ");
+    scanf("%d", &choice);
+
+    obj.type = choice;
+
+    switch(choice)
+    {
+        case LINE:
+            printf("Enter x1 y1 x2 y2: ");
+            scanf("%d%d%d%d",
+                  &obj.x1,&obj.y1,
+                  &obj.x2,&obj.y2);
+            break;
+
+        case RECTANGLE:
+            printf("Enter x y width height: ");
+            scanf("%d%d%d%d",
+                  &obj.x1,&obj.y1,
+                  &obj.x2,&obj.y2);
+            break;
+
+        case TRIANGLE:
+            printf("Enter x1 y1 x2 y2 x3 y3: ");
+            scanf("%d%d%d%d%d%d",
+                  &obj.x1,&obj.y1,
+                  &obj.x2,&obj.y2,
+                  &obj.x3,&obj.y3);
+            break;
+
+        case CIRCLE:
+            printf("Enter centerX centerY radius: ");
+            scanf("%d%d%d",
+                  &obj.x1,&obj.y1,
+                  &obj.radius);
+            break;
+
+        default:
+            printf("Invalid Shape\n");
+            return;
+    }
+
+    objects[objectCount++] = obj;
+    redrawPicture();
+
+    printf("Object Added Successfully\n");
+}
+
+/* Delete Object */
+void deleteObject()
+{
+    int index, i;
+
+    listObjects();
+
+    if(objectCount == 0)
+        return;
+
+    printf("Enter Object Index To Delete: ");
+    scanf("%d", &index);
+
+    if(index < 0 || index >= objectCount)
+    {
+        printf("Invalid Index\n");
+        return;
+    }
+
+    for(i = index; i < objectCount - 1; i++)
+    {
+        objects[i] = objects[i + 1];
+    }
+
+    objectCount--;
+
+    redrawPicture();
+
+    printf("Object Deleted Successfully\n");
+}
+
+/* Modify Object */
+void modifyObject()
+{
+    int index;
+
+    listObjects();
+
+    if(objectCount == 0)
+        return;
+
+    printf("Enter Object Index To Modify: ");
+    scanf("%d", &index);
+
+    if(index < 0 || index >= objectCount)
+    {
+        printf("Invalid Index\n");
+        return;
+    }
+
+    printf("Enter New Details\n");
+
+    switch(objects[index].type)
+    {
+        case LINE:
+            printf("Enter x1 y1 x2 y2: ");
+            scanf("%d%d%d%d",
+                  &objects[index].x1,
+                  &objects[index].y1,
+                  &objects[index].x2,
+                  &objects[index].y2);
+            break;
+
+        case RECTANGLE:
+            printf("Enter x y width height: ");
+            scanf("%d%d%d%d",
+                  &objects[index].x1,
+                  &objects[index].y1,
+                  &objects[index].x2,
+                  &objects[index].y2);
+            break;
+
+        case TRIANGLE:
+            printf("Enter x1 y1 x2 y2 x3 y3: ");
+            scanf("%d%d%d%d%d%d",
+                  &objects[index].x1,
+                  &objects[index].y1,
+                  &objects[index].x2,
+                  &objects[index].y2,
+                  &objects[index].x3,
+                  &objects[index].y3);
+            break;
+
+        case CIRCLE:
+            printf("Enter centerX centerY radius: ");
+            scanf("%d%d%d",
+                  &objects[index].x1,
+                  &objects[index].y1,
+                  &objects[index].radius);
+            break;
+    }
+
+    redrawPicture();
+
+    printf("Object Modified Successfully\n");
+}
+
+/* Main */
 int main()
 {
     int choice;
 
-    initialize();
+    initializePicture();
 
-    while(1)
+    do
     {
-        printf("\n--- 2D Graphics Editor ---\n");
-        printf("1. Add Rectangle\n");
-        printf("2. Add Line\n");
-        printf("3. Add Triangle\n");
-        printf("4. Add Circle\n");
-        printf("5. Delete Rectangle\n");
-        printf("6. Modify Rectangle\n");
-        printf("7. Display Picture\n");
-        printf("8. Exit\n");
-
-        printf("Enter choice: ");
+        printf("\n===== 2D GRAPHICS EDITOR =====\n");
+        printf("1. Add Object\n");
+        printf("2. Delete Object\n");
+        printf("3. Modify Object\n");
+        printf("4. Display Picture\n");
+        printf("5. List Objects\n");
+        printf("6. Exit\n");
+        printf("Enter Choice: ");
         scanf("%d", &choice);
 
-        if(choice == 1)
+        switch(choice)
         {
-            int x,y,w,h;
-            printf("Enter x y width height: ");
-            scanf("%d%d%d%d",&x,&y,&w,&h);
-            drawRectangle(x,y,w,h,'*');
-        }
-        else if(choice == 2)
-        {
-            int x1,y1,x2,y2;
-            printf("Enter x1 y1 x2 y2: ");
-            scanf("%d%d%d%d",&x1,&y1,&x2,&y2);
-            drawLine(x1,y1,x2,y2,'*');
-        }
-        else if(choice == 3)
-        {
-            int x,y,h;
-            printf("Enter x y height: ");
-            scanf("%d%d%d",&x,&y,&h);
-            drawTriangle(x,y,h,'*');
-        }
-        else if(choice == 4)
-        {
-            int xc,yc,r;
-            printf("Enter centerX centerY radius: ");
-            scanf("%d%d%d",&xc,&yc,&r);
-            drawCircle(xc,yc,r,'*');
-        }
-        else if(choice == 5)
-        {
-            int x,y,w,h;
-            printf("Enter rectangle details to delete: ");
-            scanf("%d%d%d%d",&x,&y,&w,&h);
-            drawRectangle(x,y,w,h,'_');
-        }
-        else if(choice == 6)
-        {
-            int ox,oy,ow,oh;
-            int nx,ny,nw,nh;
+            case 1:
+                addObject();
+                break;
 
-            printf("Old rectangle (x y w h): ");
-            scanf("%d%d%d%d",&ox,&oy,&ow,&oh);
+            case 2:
+                deleteObject();
+                break;
 
-            drawRectangle(ox,oy,ow,oh,'_');
+            case 3:
+                modifyObject();
+                break;
 
-            printf("New rectangle (x y w h): ");
-            scanf("%d%d%d%d",&nx,&ny,&nw,&nh);
+            case 4:
+                redrawPicture();
+                displayPicture();
+                break;
 
-            drawRectangle(nx,ny,nw,nh,'*');
+            case 5:
+                listObjects();
+                break;
+
+            case 6:
+                printf("Exiting...\n");
+                break;
+
+            default:
+                printf("Invalid Choice\n");
         }
-        else if(choice == 7)
-        {
-            display();
-        }
-        else if(choice == 8)
-        {
-            break;
-        }
-    }
+
+    } while(choice != 6);
 
     return 0;
 }
